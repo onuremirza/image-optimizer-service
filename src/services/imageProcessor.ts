@@ -14,26 +14,29 @@ export const imageProcessor = {
     originalPath,
     formats,
   }: ProcessParams) => {
-    const buffer = await minioService.getObject(bucket, originalPath);
     const results: { format: string; path: string }[] = [];
 
     for (const format of formats) {
-      let converted: Buffer;
-      const image = sharp(buffer);
+      const sourceStream = await minioService.getObjectStream(
+        bucket,
+        originalPath
+      );
 
+      let transformer: sharp.Sharp;
       if (format === "webp") {
-        converted = await image.webp({ quality: 80 }).toBuffer();
+        transformer = sharp().webp({ quality: 80 });
       } else if (format === "avif") {
-        converted = await image.avif({ quality: 50 }).toBuffer();
+        transformer = sharp().avif({ quality: 50 });
       } else {
         continue;
       }
 
+      const outputStream = sourceStream.pipe(transformer);
       const path = await storageService.saveOptimized(
         bucket,
         originalPath,
         format,
-        converted
+        outputStream
       );
       results.push({ format, path });
     }

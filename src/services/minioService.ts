@@ -1,5 +1,6 @@
 import { Client } from "minio";
 import { ENV } from "../config/env.js";
+import { Readable } from "stream";
 
 const minioClient = new Client({
   endPoint: ENV.MINIO_ENDPOINT,
@@ -15,9 +16,30 @@ const bucketExists = async (bucket: string) => {
 };
 
 export const minioService = {
-  uploadObject: async (bucket: string, objectName: string, buffer: Buffer) => {
+  uploadObject: async (
+    bucket: string,
+    objectName: string,
+    stream: Readable,
+    size?: number,
+    contentType?: string
+  ) => {
     await bucketExists(bucket);
-    await minioClient.putObject(bucket, objectName, buffer);
+    await minioClient.putObject(bucket, objectName, stream, size, {
+      "Content-Type": contentType || "application/octet-stream",
+    });
+  },
+
+  uploadObjectStream: async (
+    bucket: string,
+    objectName: string,
+    stream: Readable,
+    size?: number,
+    contentType?: string
+  ) => {
+    await bucketExists(bucket);
+    await minioClient.putObject(bucket, objectName, stream, size, {
+      "Content-Type": contentType || "application/octet-stream",
+    });
   },
 
   getObject: async (bucket: string, objectName: string): Promise<Buffer> => {
@@ -25,6 +47,13 @@ export const minioService = {
     const chunks: Uint8Array[] = [];
     for await (const chunk of stream) chunks.push(chunk);
     return Buffer.concat(chunks);
+  },
+
+  getObjectStream: async (
+    bucket: string,
+    objectName: string
+  ): Promise<Readable> => {
+    return minioClient.getObject(bucket, objectName);
   },
 
   listObjects: async (bucket: string, prefix: string): Promise<string[]> => {

@@ -17,8 +17,6 @@ export const publishMessage = async (message: {
   channel.sendToQueue(
     ENV.RABBITMQ_QUEUE,
     Buffer.from(JSON.stringify(message)),
-    {
-      persistent: true,
-    }
+    { persistent: true }
   );
 };

@@ -24,7 +24,7 @@ export const startConsumer = async () => {
       channel.ack(msg);
     } catch (error) {
       logger.error("Queue message failed: " + error);
-      channel.nack(msg, false, false); // discard message
+      channel.nack(msg, false, false);
     }
   });
 

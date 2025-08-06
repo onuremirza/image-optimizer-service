@@ -18,22 +18,36 @@ const optimizeRoute: FastifyPluginAsync = async (app) => {
       const objects = await minioService.listObjects(bucket, prefix);
       const images = objects.filter((o) => /\.(jpe?g|png)$/i.test(o));
 
-      const results = [];
+      const results = await Promise.allSettled(
+        images.map((imagePath) =>
+          imageProcessor.processAndUpload({
+            bucket,
+            originalPath: imagePath,
+            formats,
+          })
+        )
+      );
 
-      for (const imagePath of images) {
-        const result = await imageProcessor.processAndUpload({
-          bucket,
-          originalPath: imagePath,
-          formats,
-        });
-        results.push(result);
-      }
+      const optimized = results
+        .filter((r) => r.status === "fulfilled")
+        .map((r: any) => r.value);
 
-      return { optimized: results };
+      const failed = results
+        .filter((r) => r.status === "rejected")
+        .map((r: any, i) => ({
+          imagePath: images[i],
+          reason: r.reason,
+        }));
+
+      return {
+        optimized,
+        failed,
+      };
     } catch (error) {
-      return reply
-        .status(500)
-        .send({ error: "Optimization failed", detail: error });
+      return reply.status(500).send({
+        error: "Optimization failed",
+        detail: (error as Error).message,
+      });
     }
   });
 };
